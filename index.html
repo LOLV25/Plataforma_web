@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureLab — Laboratorio de Programación Segura</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --border: #1e2d45;
+    --accent: #00e5ff;
+    --accent2: #ff4757;
+    --accent3: #2ecc71;
+    --warn: #f39c12;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-display: 'Syne', sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font-display); min-height: 100vh; overflow-x: hidden; }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 240px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; z-index: 10; }
+  .logo { padding: 24px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; }
+  .logo-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), #0066ff); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .logo-text { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo-text span { color: var(--accent); }
+  .nav { flex: 1; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px; }
+  .nav-label { font-family: var(--font-mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 2px; padding: 8px 8px 4px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; transition: all 0.2s; font-size: 13px; font-weight: 600; color: var(--muted); text-decoration: none; border: 1px solid transparent; }
+  .nav-item:hover { background: var(--surface2); color: var(--text); }
+  .nav-item.active { background: rgba(0,229,255,0.1); color: var(--accent); border-color: rgba(0,229,255,0.2); }
+  .nav-item .icon { font-size: 16px; width: 20px; text-align: center; }
+  .badge { margin-left: auto; background: var(--accent2); color: white; font-family: var(--font-mono); font-size: 10px; padding: 2px 6px; border-radius: 20px; }
+  .badge.green { background: var(--accent3); }
+  .badge.warn { background: var(--warn); }
+  .sidebar-footer { padding: 16px; border-top: 1px solid var(--border); }
+  .user-card { display: flex; align-items: center; gap: 10px; padding: 10px; background: var(--surface2); border-radius: 10px; border: 1px solid var(--border); }
+  .avatar { width: 32px; height: 32px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; }
+  .user-info { flex: 1; }
+  .user-name { font-size: 12px; font-weight: 700; }
+  .user-role { font-size: 10px; color: var(--muted); font-family: var(--font-mono); }
+
+  .main { margin-left: 240px; min-height: 100vh; position: relative; z-index: 1; }
+  .topbar { height: 60px; background: rgba(17,24,39,0.9); border-bottom: 1px solid var(--border); backdrop-filter: blur(10px); display: flex; align-items: center; padding: 0 28px; gap: 16px; position: sticky; top: 0; z-index: 5; }
+  .topbar h1 { font-size: 16px; font-weight: 800; flex: 1; }
+  .topbar h1 span { color: var(--muted); font-weight: 400; }
+  .status-pill { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 20px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; border: 1px solid; }
+  .status-pill.vuln { background: rgba(255,71,87,0.1); color: var(--accent2); border-color: rgba(255,71,87,0.3); }
+  .status-pill.safe { background: rgba(46,204,113,0.1); color: var(--accent3); border-color: rgba(46,204,113,0.3); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .page { display: none; padding: 28px; }
+  .page.active { display: grid; gap: 24px; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; position: relative; overflow: hidden; transition: transform 0.2s, border-color 0.2s; cursor: default; }
+  .stat-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .stat-card::after { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .stat-card.blue::after { background: linear-gradient(90deg, var(--accent), transparent); }
+  .stat-card.red::after { background: linear-gradient(90deg, var(--accent2), transparent); }
+  .stat-card.green::after { background: linear-gradient(90deg, var(--accent3), transparent); }
+  .stat-card.yellow::after { background: linear-gradient(90deg, var(--warn), transparent); }
+  .stat-label { font-family: var(--font-mono); font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 10px; }
+  .stat-value { font-size: 32px; font-weight: 800; line-height: 1; margin-bottom: 6px; }
+  .stat-sub { font-size: 11px; color: var(--muted); }
+  .stat-card.blue .stat-value { color: var(--accent); }
+  .stat-card.red .stat-value { color: var(--accent2); }
+  .stat-card.green .stat-value { color: var(--accent3); }
+  .stat-card.yellow .stat-value { color: var(--warn); }
+
+  .main-grid { display: grid; grid-template-columns: 1fr 340px; gap: 24px; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+  .panel-header { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 10px; background: var(--surface2); }
+  .panel-title { font-size: 13px; font-weight: 700; flex: 1; display: flex; align-items: center; gap: 8px; }
+  .panel-title .tag { font-family: var(--font-mono); font-size: 9px; padding: 2px 8px; border-radius: 4px; background: rgba(255,71,87,0.15); color: var(--accent2); border: 1px solid rgba(255,71,87,0.3); text-transform: uppercase; }
+  .panel-title .tag.safe { background: rgba(46,204,113,0.15); color: var(--accent3); border-color: rgba(46,204,113,0.3); }
+  .table-wrap { overflow: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); padding: 12px 20px; text-align: left; background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border); }
+  tbody tr { border-bottom: 1px solid rgba(30,45,69,0.5); transition: background 0.15s; }
+  tbody tr:hover { background: rgba(0,229,255,0.03); }
+  tbody td { padding: 14px 20px; font-size: 13px; vertical-align: middle; }
+  .user-cell { display: flex; align-items: center; gap: 10px; }
+  .mini-avatar { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .cell-mono { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+  .risk-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-family: var(--font-mono); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+  .risk-badge.high { background: rgba(255,71,87,0.15); color: var(--accent2); border: 1px solid rgba(255,71,87,0.3); }
+  .risk-badge.medium { background: rgba(243,156,18,0.15); color: var(--warn); border: 1px solid rgba(243,156,18,0.3); }
+  .risk-badge.low { background: rgba(46,204,113,0.15); color: var(--accent3); border: 1px solid rgba(46,204,113,0.3); }
+  .action-btns { display: flex; gap: 6px; }
+  .btn-sm { padding: 5px 10px; border-radius: 6px; font-family: var(--font-mono); font-size: 10px; font-weight: 600; cursor: pointer; border: 1px solid; transition: all 0.15s; }
+  .btn-sm.edit { background: rgba(0,229,255,0.1); color: var(--accent); border-color: rgba(0,229,255,0.3); }
+  .btn-sm.edit:hover { background: rgba(0,229,255,0.2); }
+  .btn-sm.delete { background: rgba(255,71,87,0.1); color: var(--accent2); border-color: rgba(255,71,87,0.3); }
+  .btn-sm.delete:hover { background: rgba(255,71,87,0.2); }
+  .btn-sm.fix { background: rgba(46,204,113,0.1); color: var(--accent3); border-color: rgba(46,204,113,0.3); }
+  .btn-sm.fix:hover { background: rgba(46,204,113,0.2); }
+
+  .vuln-list { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .vuln-item { padding: 14px; border-radius: 8px; border: 1px solid; cursor: pointer; transition: all 0.2s; }
+  .vuln-item.critical { background: rgba(255,71,87,0.05); border-color: rgba(255,71,87,0.25); }
+  .vuln-item.medium-v { background: rgba(243,156,18,0.05); border-color: rgba(243,156,18,0.25); }
+  .vuln-item.low-v { background: rgba(0,229,255,0.05); border-color: rgba(0,229,255,0.2); }
+  .vuln-item:hover { transform: translateX(4px); }
+  .vuln-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .vuln-name { font-size: 12px; font-weight: 700; }
+  .vuln-item.critical .vuln-name { color: var(--accent2); }
+  .vuln-item.medium-v .vuln-name { color: var(--warn); }
+  .vuln-item.low-v .vuln-name { color: var(--accent); }
+  .vuln-desc { font-size: 11px; color: var(--muted); line-height: 1.5; font-family: var(--font-mono); }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 3px; margin-top: 10px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; }
+  .vuln-item.critical .progress-fill { background: var(--accent2); width: 90%; }
+  .vuln-item.medium-v .progress-fill { background: var(--warn); width: 65%; }
+  .vuln-item.low-v .progress-fill { background: var(--accent); width: 35%; }
+
+  .code-panel { grid-column: 1 / -1; }
+  .code-editor { background: #0d1117; padding: 20px; font-family: var(--font-mono); font-size: 12px; line-height: 1.8; }
+  .code-line { display: flex; gap: 16px; }
+  .line-num { color: #3d4f66; user-select: none; min-width: 20px; text-align: right; }
+  .line-code { flex: 1; }
+  .c-keyword { color: #ff7b72; }
+  .c-string { color: #a5d6ff; }
+  .c-comment { color: #8b949e; font-style: italic; }
+  .c-variable { color: #ffa657; }
+  .c-function { color: #d2a8ff; }
+  .c-danger { color: var(--accent2); background: rgba(255,71,87,0.1); border-radius: 2px; padding: 0 2px; }
+  .c-safe { color: var(--accent3); }
+  .vuln-highlight { background: rgba(255,71,87,0.08); border-left: 3px solid var(--accent2); margin-left: -20px; padding-left: 17px; }
+  .safe-highlight { background: rgba(46,204,113,0.06); border-left: 3px solid var(--accent3); margin-left: -20px; padding-left: 17px; }
+  .editor-tabs { display: flex; background: #161b22; border-bottom: 1px solid #21262d; }
+  .editor-tab { padding: 10px 16px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); cursor: pointer; border-right: 1px solid #21262d; transition: all 0.2s; }
+  .editor-tab.active { color: var(--text); background: #0d1117; border-bottom: 2px solid var(--accent); }
+
+  .alert-banner { background: rgba(255,71,87,0.08); border: 1px solid rgba(255,71,87,0.25); border-radius: 10px; padding: 14px 18px; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .alert-banner.success { background: rgba(46,204,113,0.08); border-color: rgba(46,204,113,0.25); }
+  .alert-icon { font-size: 20px; }
+  .alert-text strong { color: var(--accent2); }
+  .alert-banner.success .alert-text strong { color: var(--accent3); }
+  .alert-text { line-height: 1.5; }
+
+  .btn-primary { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; background: rgba(0,229,255,0.1); border: 1px solid rgba(0,229,255,0.3); border-radius: 8px; color: var(--accent); font-family: var(--font-mono); font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .btn-primary:hover { background: rgba(0,229,255,0.2); }
+
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 100; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; width: 520px; max-width: 90vw; overflow: hidden; animation: slideUp 0.3s ease; }
+  @keyframes slideUp { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+  .modal-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--surface2); }
+  .modal-title { font-size: 15px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+  .modal-close { background: none; border: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 4px 8px; border-radius: 6px; transition: all 0.2s; }
+  .modal-close:hover { background: var(--border); color: var(--text); }
+  .modal-body { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-label { font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--muted); }
+  .form-input { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: var(--text); font-family: var(--font-mono); font-size: 13px; outline: none; transition: border-color 0.2s; }
+  .form-input:focus { border-color: var(--accent); }
+  .form-select { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: var(--text); font-family: var(--font-mono); font-size: 13px; outline: none; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: flex-end; }
+  .btn-cancel { padding: 9px 18px; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-family: var(--font-mono); font-size: 12px; cursor: pointer; transition: all 0.2s; }
+  .btn-cancel:hover { border-color: var(--text); color: var(--text); }
+  .btn-danger { padding: 9px 18px; border-radius: 8px; border: 1px solid rgba(255,71,87,0.4); background: rgba(255,71,87,0.1); color: var(--accent2); font-family: var(--font-mono); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .btn-danger:hover { background: rgba(255,71,87,0.2); }
+  .btn-success { padding: 9px 18px; border-radius: 8px; border: 1px solid rgba(46,204,113,0.4); background: rgba(46,204,113,0.1); color: var(--accent3); font-family: var(--font-mono); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .btn-success:hover { background: rgba(46,204,113,0.2); }
+  .btn-save { padding: 9px 18px; border-radius: 8px; border: 1px solid rgba(0,229,255,0.4); background: rgba(0,229,255,0.1); color: var(--accent); font-family: var(--font-mono); font-size: 12px; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+  .btn-save:hover { background: rgba(0,229,255,0.2); }
+
+  .toast { position: fixed; bottom: 28px; right: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 20px; font-family: var(--font-mono); font-size: 12px; display: flex; align-items: center; gap: 10px; z-index: 200; transform: translateY(80px); opacity: 0; transition: all 0.4s cubic-bezier(.34,1.56,.64,1); }
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.success { border-color: rgba(46,204,113,0.4); }
+  .toast.error { border-color: rgba(255,71,87,0.4); }
+  .toast.info { border-color: rgba(0,229,255,0.4); }
+
+  .progress-section { display: flex; flex-direction: column; gap: 20px; }
+  .progress-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  .progress-card h3 { font-size: 13px; font-weight: 700; margin-bottom: 16px; color: var(--accent); }
+  .progress-item { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .progress-item:last-child { margin-bottom: 0; }
+  .p-label { font-size: 12px; min-width: 160px; }
+  .p-bar { flex: 1; height: 6px; background: var(--border); border-radius: 6px; overflow: hidden; }
+  .p-fill { height: 100%; border-radius: 6px; }
+  .p-pct { font-family: var(--font-mono); font-size: 11px; color: var(--muted); min-width: 36px; text-align: right; }
+
+  .ranking-list { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+  .rank-item { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: var(--surface2); border-radius: 10px; border: 1px solid var(--border); transition: all 0.2s; }
+  .rank-item:hover { border-color: var(--accent); transform: translateX(4px); }
+  .rank-num { font-family: var(--font-mono); font-size: 18px; font-weight: 800; min-width: 36px; }
+  .rank-num.gold { color: #ffd700; }
+  .rank-num.silver { color: #c0c0c0; }
+  .rank-num.bronze { color: #cd7f32; }
+  .rank-avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800; }
+  .rank-info { flex: 1; }
+  .rank-name { font-size: 13px; font-weight: 700; }
+  .rank-detail { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+  .rank-score { font-family: var(--font-mono); font-size: 18px; font-weight: 800; color: var(--accent); }
+
+  .sim-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .sim-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; cursor: pointer; transition: all 0.25s; }
+  .sim-card:hover { transform: translateY(-4px); border-color: var(--accent); }
+  .sim-icon { font-size: 32px; margin-bottom: 12px; }
+  .sim-name { font-size: 14px; font-weight: 800; margin-bottom: 6px; }
+  .sim-desc { font-size: 11px; color: var(--muted); line-height: 1.6; font-family: var(--font-mono); margin-bottom: 14px; }
+  .sim-footer { display: flex; align-items: center; justify-content: space-between; }
+  .sim-diff { font-family: var(--font-mono); font-size: 10px; padding: 2px 8px; border-radius: 4px; font-weight: 700; }
+  .sim-diff.easy { background: rgba(46,204,113,0.15); color: var(--accent3); }
+  .sim-diff.medium { background: rgba(243,156,18,0.15); color: var(--warn); }
+  .sim-diff.hard { background: rgba(255,71,87,0.15); color: var(--accent2); }
+  .sim-pts { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+
+  .doc-grid { display: grid; grid-template-columns: 220px 1fr; gap: 24px; }
+  .doc-sidebar { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px; height: fit-content; }
+  .doc-nav-item { padding: 8px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; transition: all 0.2s; color: var(--muted); }
+  .doc-nav-item:hover { background: var(--surface2); color: var(--text); }
+  .doc-nav-item.active { background: rgba(0,229,255,0.1); color: var(--accent); }
+  .doc-content { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 28px; line-height: 1.8; }
+  .doc-content h2 { font-size: 20px; font-weight: 800; margin-bottom: 12px; color: var(--accent); }
+  .doc-content h3 { font-size: 14px; font-weight: 700; margin: 20px 0 8px; }
+  .doc-content p { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+  .doc-content code { font-family: var(--font-mono); font-size: 12px; background: rgba(0,229,255,0.07); color: var(--accent); padding: 2px 6px; border-radius: 4px; }
+  .doc-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 20px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; margin: 4px 4px 4px 0; }
+  .doc-badge.crit { background: rgba(255,71,87,0.15); color: var(--accent2); border: 1px solid rgba(255,71,87,0.3); }
+  .doc-badge.warn { background: rgba(243,156,18,0.15); color: var(--warn); border: 1px solid rgba(243,156,18,0.3); }
+  .doc-badge.info { background: rgba(0,229,255,0.1); color: var(--accent); border: 1px solid rgba(0,229,255,0.25); }
+
+  .ex-list { display: flex; flex-direction: column; gap: 12px; }
+  .ex-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 18px 20px; display: flex; align-items: center; gap: 16px; cursor: pointer; transition: all 0.2s; }
+  .ex-item:hover { border-color: var(--accent); transform: translateX(4px); }
+  .ex-icon { font-size: 24px; }
+  .ex-info { flex: 1; }
+  .ex-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+  .ex-desc { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+  .ex-status { font-family: var(--font-mono); font-size: 10px; padding: 4px 10px; border-radius: 20px; font-weight: 700; }
+  .ex-status.done { background: rgba(46,204,113,0.15); color: var(--accent3); }
+  .ex-status.pending { background: rgba(255,71,87,0.1); color: var(--accent2); }
+  .ex-status.progress { background: rgba(243,156,18,0.1); color: var(--warn); }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-icon">🔐</div>
+    <div class="logo-text">Secure<span>Lab</span></div>
+  </div>
+  <nav class="nav">
+    <div class="nav-label">General</div>
+    <a class="nav-item active" onclick="showPage('dashboard', this)">
+      <span class="icon">⊞</span> Dashboard
+    </a>
+    <a class="nav-item" onclick="showPage('crud', this)">
+      <span class="icon">⬡</span> Módulos CRUD
+    </a>
+    <div class="nav-label" style="margin-top:8px">Laboratorio</div>
+    <a class="nav-item" onclick="showPage('simulaciones', this)">
+      <span class="icon">⚡</span> Simulaciones
+      <span class="badge">3</span>
+    </a>
+    <a class="nav-item" onclick="showPage('vulnerabilidades', this)">
+      <span class="icon">🛡</span> Vulnerabilidades
+      <span class="badge">7</span>
+    </a>
+    <a class="nav-item" onclick="showPage('ejercicios', this)">
+      <span class="icon">✓</span> Ejercicios
+      <span class="badge green">12</span>
+    </a>
+    <a class="nav-item" onclick="showPage('progreso', this)">
+      <span class="icon">📊</span> Mi Progreso
+    </a>
+    <div class="nav-label" style="margin-top:8px">Recursos</div>
+    <a class="nav-item" onclick="showPage('documentacion', this)">
+      <span class="icon">📖</span> Documentación
+    </a>
+    <a class="nav-item" onclick="showPage('ranking', this)">
+      <span class="icon">🏆</span> Ranking
+    </a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="avatar">JS</div>
+      <div class="user-info">
+        <div class="user-name">Juan Sánchez</div>
+        <div class="user-role">estudiante · nivel 3</div>
+      </div>
+      <span style="color:var(--muted);font-size:16px;cursor:pointer" onclick="showToast('⚙️ Configuración próximamente', 'info')">⚙</span>
+    </div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <h1 id="topbar-title">Dashboard <span>/ Simulación Activa</span></h1>
+    <div class="status-pill vuln"><div class="dot"></div> 3 vulnerabilidades activas</div>
+    <div class="status-pill safe"><div class="dot"></div> Entorno aislado</div>
+  </div>
+
+  <div class="page active" id="page-dashboard">
+    <div class="alert-banner">
+      <span class="alert-icon">⚠️</span>
+      <div class="alert-text">
+        <strong>Vulnerabilidad detectada en el módulo de registro.</strong> Se encontró una posible inyección SQL en el campo <code style="background:rgba(255,71,87,0.15);color:var(--accent2);padding:1px 5px;border-radius:3px;font-family:var(--font-mono)">username</code>. Analiza el código fuente e implementa la corrección.
+      </div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card blue"><div class="stat-label">Ejercicios completados</div><div class="stat-value">8</div><div class="stat-sub">de 20 totales · 40%</div></div>
+      <div class="stat-card red"><div class="stat-label">Vulnerabilidades activas</div><div class="stat-value">3</div><div class="stat-sub">SQL Injection · XSS · CSRF</div></div>
+      <div class="stat-card green"><div class="stat-label">Correcciones aplicadas</div><div class="stat-value">5</div><div class="stat-sub">esta semana</div></div>
+      <div class="stat-card yellow"><div class="stat-label">Puntuación de seguridad</div><div class="stat-value">64</div><div class="stat-sub">/ 100 puntos</div></div>
+    </div>
+    <div class="main-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title">Actividad reciente <span class="tag">última sesión</span></div>
+        </div>
+        <div style="padding:20px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--surface2);border-radius:8px">
+            <span style="font-size:18px">🔍</span>
+            <div style="flex:1"><div style="font-size:12px;font-weight:700">Detectaste SQL Injection en módulo Login</div><div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">hace 2 horas · +15 pts</div></div>
+            <span class="risk-badge high">+15 pts</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--surface2);border-radius:8px">
+            <span style="font-size:18px">✅</span>
+            <div style="flex:1"><div style="font-size:12px;font-weight:700">Corregiste XSS en formulario de registro</div><div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">ayer · +20 pts</div></div>
+            <span class="risk-badge low">+20 pts</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--surface2);border-radius:8px">
+            <span style="font-size:18px">📘</span>
+            <div style="flex:1"><div style="font-size:12px;font-weight:700">Completaste el módulo CRUD Básico</div><div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">hace 2 días · +30 pts</div></div>
+            <span class="risk-badge low">+30 pts</span>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">Vulnerabilidades detectadas</div></div>
+        <div class="vuln-list">
+          <div class="vuln-item critical" onclick="showPage('vulnerabilidades', null)">
+            <div class="vuln-top"><div class="vuln-name">🚨 SQL Injection</div><span class="risk-badge high">CRÍTICO</span></div>
+            <div class="vuln-desc">Input no sanitizado en campo username.</div>
+            <div class="progress-bar"><div class="progress-fill" style="width:90%;background:var(--accent2)"></div></div>
+          </div>
+          <div class="vuln-item medium-v" onclick="showPage('vulnerabilidades', null)">
+            <div class="vuln-top"><div class="vuln-name">⚡ XSS</div><span class="risk-badge medium">ALTO</span></div>
+            <div class="vuln-desc">Datos renderizados sin escapar en el DOM.</div>
+            <div class="progress-bar"><div class="progress-fill" style="width:65%;background:var(--warn)"></div></div>
+          </div>
+          <div class="vuln-item low-v" onclick="showPage('vulnerabilidades', null)">
+            <div class="vuln-top"><div class="vuln-name">🔵 CSRF</div><span class="risk-badge low">MEDIO</span></div>
+            <div class="vuln-desc">Formularios sin token de validación.</div>
+            <div class="progress-bar"><div class="progress-fill" style="width:35%;background:var(--accent)"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-crud">
+    <div class="stats-grid">
+      <div class="stat-card blue"><div class="stat-label">Total registros</div><div class="stat-value">5</div><div class="stat-sub">en la tabla usuarios</div></div>
+      <div class="stat-card red"><div class="stat-label">Con vulnerabilidad</div><div class="stat-value">2</div><div class="stat-sub">requieren corrección</div></div>
+      <div class="stat-card green"><div class="stat-label">Registros seguros</div><div class="stat-value">3</div><div class="stat-sub">validados correctamente</div></div>
+      <div class="stat-card yellow"><div class="stat-label">Operaciones hoy</div><div class="stat-value">12</div><div class="stat-sub">CRUD realizadas</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">Módulo: Gestión de Usuarios <span class="tag">⚠ SQL Injection</span></div>
+        <button class="btn-primary" onclick="openModal('modal-nuevo')">+ Nuevo registro</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Usuario</th><th>Email</th><th>Rol</th><th>Riesgo</th><th>Acciones</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="cell-mono">001</td>
+              <td><div class="user-cell"><div class="mini-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2)">AM</div>Ana Morales</div></td>
+              <td class="cell-mono">ana@empresa.com</td>
+              <td><span class="risk-badge low">Admin</span></td>
+              <td><span class="risk-badge low">✓ Seguro</span></td>
+              <td><div class="action-btns">
+                <button class="btn-sm edit" onclick="openModal('modal-editar', 'Ana Morales', 'ana@empresa.com', 'Admin')">Editar</button>
+                <button class="btn-sm delete" onclick="openModal('modal-eliminar', 'Ana Morales')">Eliminar</button>
+              </div></td>
+            </tr>
+            <tr>
+              <td class="cell-mono">002</td>
+              <td><div class="user-cell"><div class="mini-avatar" style="background:linear-gradient(135deg,#f093fb,#f5576c)">CR</div>Carlos Ruiz</div></td>
+              <td class="cell-mono">carlos@empresa.com</td>
+              <td><span class="risk-badge medium">Editor</span></td>
+              <td><span class="risk-badge medium">⚡ Medio</span></td>
+              <td><div class="action-btns">
+                <button class="btn-sm edit" onclick="openModal('modal-editar', 'Carlos Ruiz', 'carlos@empresa.com', 'Editor')">Editar</button>
+                <button class="btn-sm fix" onclick="openModal('modal-fix', 'Carlos Ruiz', 'XSS')">Corregir</button>
+              </div></td>
+            </tr>
+            <tr style="background:rgba(255,71,87,0.04)">
+              <td class="cell-mono">003</td>
+              <td><div class="user-cell"><div class="mini-avatar" style="background:linear-gradient(135deg,#4facfe,#00f2fe)">LG</div><span>Luis García <span style="color:var(--accent2);font-size:10px">⚠ SQL</span></span></div></td>
+              <td class="cell-mono" style="color:var(--accent2)">' OR '1'='1</td>
+              <td><span class="risk-badge high">Inyectado</span></td>
+              <td><span class="risk-badge high">🚨 Crítico</span></td>
+              <td><div class="action-btns">
+                <button class="btn-sm fix" onclick="openModal('modal-fix', 'Luis García', 'SQL Injection')">Corregir</button>
+                <button class="btn-sm delete" onclick="openModal('modal-eliminar', 'Luis García')">Eliminar</button>
+              </div></td>
+            </tr>
+            <tr>
+              <td class="cell-mono">004</td>
+              <td><div class="user-cell"><div class="mini-avatar" style="background:linear-gradient(135deg,#43e97b,#38f9d7)">MP</div>María Pérez</div></td>
+              <td class="cell-mono">maria@empresa.com</td>
+              <td><span class="risk-badge low">Viewer</span></td>
+              <td><span class="risk-badge low">✓ Seguro</span></td>
+              <td><div class="action-btns">
+                <button class="btn-sm edit" onclick="openModal('modal-editar', 'María Pérez', 'maria@empresa.com', 'Viewer')">Editar</button>
+                <button class="btn-sm delete" onclick="openModal('modal-eliminar', 'María Pérez')">Eliminar</button>
+              </div></td>
+            </tr>
+            <tr style="background:rgba(243,156,18,0.04)">
+              <td class="cell-mono">005</td>
+              <td><div class="user-cell"><div class="mini-avatar" style="background:linear-gradient(135deg,#fa709a,#fee140)">RT</div><span>Roberto T. <span style="color:var(--warn);font-size:10px">⚡ XSS</span></span></div></td>
+              <td class="cell-mono" style="color:var(--warn)">&lt;script&gt;alert()&lt;/script&gt;</td>
+              <td><span class="risk-badge medium">XSS</span></td>
+              <td><span class="risk-badge medium">⚡ Alto</span></td>
+              <td><div class="action-btns">
+                <button class="btn-sm fix" onclick="openModal('modal-fix', 'Roberto T.', 'XSS')">Corregir</button>
+                <button class="btn-sm delete" onclick="openModal('modal-eliminar', 'Roberto T.')">Eliminar</button>
+              </div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel code-panel">
+      <div class="panel-header">
+        <div class="panel-title">Editor de Código — Ejercicio activo <span class="tag">vulnerabilidad sin corregir</span></div>
+        <button class="btn-primary" onclick="runVerification()">▶ Ejecutar verificación</button>
+      </div>
+      <div class="editor-tabs">
+        <div class="editor-tab active" onclick="switchTab(this, 'tab-vuln')">users_controller.php</div>
+        <div class="editor-tab" onclick="switchTab(this, 'tab-safe')">sanitize.php</div>
+        <div class="editor-tab" onclick="switchTab(this, 'tab-db')">db_connection.php</div>
+      </div>
+      <div id="tab-vuln" class="code-editor">
+        <div class="code-line"><span class="line-num">1</span><span class="line-code"><span class="c-comment">// Módulo: Autenticación — EJERCICIO: Corrige la vulnerabilidad</span></span></div>
+        <div class="code-line"><span class="line-num">2</span><span class="line-code"></span></div>
+        <div class="code-line"><span class="line-num">3</span><span class="line-code"><span class="c-keyword">function</span> <span class="c-function">authenticateUser</span>(<span class="c-variable">$username</span>, <span class="c-variable">$password</span>) {</span></div>
+        <div class="code-line"><span class="line-num">4</span><span class="line-code">  <span class="c-variable">$conn</span> = <span class="c-function">getDBConnection</span>();</span></div>
+        <div class="code-line vuln-highlight"><span class="line-num">5</span><span class="line-code">  <span class="c-comment">// ⚠ VULNERABILIDAD: Concatenación directa</span></span></div>
+        <div class="code-line vuln-highlight"><span class="line-num">6</span><span class="line-code">  <span class="c-variable">$query</span> = <span class="c-string">"SELECT * FROM users WHERE username = '</span><span class="c-danger">$username</span><span class="c-string">'"</span>;</span></div>
+        <div class="code-line vuln-highlight"><span class="line-num">7</span><span class="line-code">  <span class="c-variable">$result</span> = <span class="c-function">mysqli_query</span>(<span class="c-variable">$conn</span>, <span class="c-danger">$query</span>);</span></div>
+        <div class="code-line"><span class="line-num">8</span><span class="line-code">  <span class="c-comment">// TODO: Reemplaza con prepared statements</span></span></div>
+        <div class="code-line"><span class="line-num">9</span><span class="line-code">  <span class="c-keyword">return</span> <span class="c-function">mysqli_fetch_assoc</span>(<span class="c-variable">$result</span>);</span></div>
+        <div class="code-line"><span class="line-num">10</span><span class="line-code">}</span></div>
+      </div>
+      <div id="tab-safe" class="code-editor" style="display:none">
+        <div class="code-line"><span class="line-num">1</span><span class="line-code"><span class="c-comment">// ✅ SOLUCIÓN: Usando prepared statements</span></span></div>
+        <div class="code-line"><span class="line-num">2</span><span class="line-code"></span></div>
+        <div class="code-line safe-highlight"><span class="line-num">3</span><span class="line-code"><span class="c-keyword">function</span> <span class="c-function">authenticateUser</span>(<span class="c-variable">$username</span>, <span class="c-variable">$password</span>) {</span></div>
+        <div class="code-line safe-highlight"><span class="line-num">4</span><span class="line-code">  <span class="c-variable">$conn</span> = <span class="c-function">getDBConnection</span>();</span></div>
+        <div class="code-line safe-highlight"><span class="line-num">5</span><span class="line-code">  <span class="c-variable">$stmt</span> = <span class="c-variable">$conn</span>-><span class="c-function">prepare</span>(<span class="c-string">"SELECT * FROM users WHERE username = ?"</span>);</span></div>
+        <div class="code-line safe-highlight"><span class="line-num">6</span><span class="line-code">  <span class="c-variable">$stmt</span>-><span class="c-function">bind_param</span>(<span class="c-string">"s"</span>, <span class="c-variable">$username</span>);</span></div>
+        <div class="code-line safe-highlight"><span class="line-num">7</span><span class="line-code">  <span class="c-variable">$stmt</span>-><span class="c-function">execute</span>();</span></div>
+        <div class="code-line"><span class="line-num">8</span><span class="line-code">  <span class="c-keyword">return</span> <span class="c-variable">$stmt</span>-><span class="c-function">get_result</span>()-><span class="c-function">fetch_assoc</span>();</span></div>
+        <div class="code-line"><span class="line-num">9</span><span class="line-code">}</span></div>
+      </div>
+      <div id="tab-db" class="code-editor" style="display:none">
+        <div class="code-line"><span class="line-num">1</span><span class="line-code"><span class="c-keyword">function</span> <span class="c-function">getDBConnection</span>() {</span></div>
+        <div class="code-line"><span class="line-num">2</span><span class="line-code">  <span class="c-variable">$host</span> = <span class="c-string">'localhost'</span>;</span></div>
+        <div class="code-line"><span class="line-num">3</span><span class="line-code">  <span class="c-variable">$db</span>   = <span class="c-string">'securelab_db'</span>;</span></div>
+        <div class="code-line"><span class="line-num">4</span><span class="line-code">  <span class="c-variable">$user</span> = <span class="c-string">'root'</span>;</span></div>
+        <div class="code-line"><span class="line-num">5</span><span class="line-code">  <span class="c-variable">$pass</span> = <span class="c-string">'********'</span>;</span></div>
+        <div class="code-line"><span class="line-num">6</span><span class="line-code">  <span class="c-keyword">return</span> <span class="c-keyword">new</span> <span class="c-function">mysqli</span>(<span class="c-variable">$host</span>, <span class="c-variable">$user</span>, <span class="c-variable">$pass</span>, <span class="c-variable">$db</span>);</span></div>
+        <div class="code-line"><span class="line-num">7</span><span class="line-code">}</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-simulaciones">
+    <div class="alert-banner success">
+      <span class="alert-icon">⚡</span>
+      <div class="alert-text"><strong>3 simulaciones disponibles.</strong> Cada simulación replica un escenario empresarial real con vulnerabilidades activas para detectar y corregir.</div>
+    </div>
+    <div class="sim-grid">
+      <div class="sim-card" onclick="showToast('🚀 Iniciando simulación: Sistema Bancario...', 'info')">
+        <div class="sim-icon">🏦</div>
+        <div class="sim-name">Sistema Bancario</div>
+        <div class="sim-desc">Simula transacciones financieras. Detecta SQL Injection en transferencias y autenticación débil.</div>
+        <div class="sim-footer"><span class="sim-diff hard">Difícil</span><span class="sim-pts">+50 pts</span></div>
+      </div>
+      <div class="sim-card" onclick="showToast('🚀 Iniciando simulación: E-Commerce...', 'info')">
+        <div class="sim-icon">🛒</div>
+        <div class="sim-name">Tienda E-Commerce</div>
+        <div class="sim-desc">Plataforma de ventas online. Identifica XSS en reseñas, CSRF en pagos e IDOR en pedidos.</div>
+        <div class="sim-footer"><span class="sim-diff medium">Medio</span><span class="sim-pts">+35 pts</span></div>
+      </div>
+      <div class="sim-card" onclick="showToast('🚀 Iniciando simulación: Panel Admin...', 'info')">
+        <div class="sim-icon">🖥️</div>
+        <div class="sim-name">Panel Administrativo</div>
+        <div class="sim-desc">Dashboard empresarial. Detecta exposición de datos, permisos incorrectos y rutas sin protección.</div>
+        <div class="sim-footer"><span class="sim-diff easy">Fácil</span><span class="sim-pts">+20 pts</span></div>
+      </div>
+      <div class="sim-card" style="opacity:0.5;cursor:not-allowed" onclick="showToast('🔒 Simulación bloqueada. Completa más ejercicios para desbloquear.', 'error')">
+        <div class="sim-icon">🏥</div>
+        <div class="sim-name">Sistema Hospitalario 🔒</div>
+        <div class="sim-desc">Manejo de datos médicos sensibles. Requiere nivel 5 para desbloquear.</div>
+        <div class="sim-footer"><span class="sim-diff hard">Experto</span><span class="sim-pts">+80 pts</span></div>
+      </div>
+      <div class="sim-card" style="opacity:0.5;cursor:not-allowed" onclick="showToast('🔒 Completa el módulo CRUD avanzado para desbloquear.', 'error')">
+        <div class="sim-icon">🏛️</div>
+        <div class="sim-name">Sistema Gubernamental 🔒</div>
+        <div class="sim-desc">Formularios estatales con múltiples vectores de ataque.</div>
+        <div class="sim-footer"><span class="sim-diff hard">Experto</span><span class="sim-pts">+100 pts</span></div>
+      </div>
+      <div class="sim-card" onclick="showToast('🚀 Modo libre activado. Experimenta sin restricciones.', 'info')">
+        <div class="sim-icon">🧪</div>
+        <div class="sim-name">Sandbox Libre</div>
+        <div class="sim-desc">Entorno libre para experimentar con código seguro e inseguro sin restricciones de puntuación.</div>
+        <div class="sim-footer"><span class="sim-diff easy">Libre</span><span class="sim-pts">Práctica</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-vulnerabilidades">
+    <div class="stats-grid">
+      <div class="stat-card red"><div class="stat-label">Críticas</div><div class="stat-value">1</div><div class="stat-sub">SQL Injection</div></div>
+      <div class="stat-card yellow"><div class="stat-label">Altas</div><div class="stat-value">2</div><div class="stat-sub">XSS · CSRF</div></div>
+      <div class="stat-card green"><div class="stat-label">Resueltas</div><div class="stat-value">4</div><div class="stat-sub">esta semana</div></div>
+      <div class="stat-card blue"><div class="stat-label">Total detectadas</div><div class="stat-value">7</div><div class="stat-sub">historial completo</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title">Listado de vulnerabilidades activas</div></div>
+      <div style="padding:16px;display:flex;flex-direction:column;gap:10px">
+        <div class="vuln-item critical" onclick="openModal('modal-vuln-detail', 'SQL Injection', 'CRÍTICO')">
+          <div class="vuln-top"><div class="vuln-name">🚨 SQL Injection — users_controller.php:7</div><span class="risk-badge high">CRÍTICO</span></div>
+          <div class="vuln-desc">Concatenación directa de variables en consulta SQL. Permite extraer toda la base de datos con un payload simple. Haz clic para ver detalles y solución.</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:90%;background:var(--accent2)"></div></div>
+        </div>
+        <div class="vuln-item medium-v" onclick="openModal('modal-vuln-detail', 'Cross-Site Scripting (XSS)', 'ALTO')">
+          <div class="vuln-top"><div class="vuln-name">⚡ Cross-Site Scripting — profile_view.php:23</div><span class="risk-badge medium">ALTO</span></div>
+          <div class="vuln-desc">Input del usuario renderizado sin htmlspecialchars(). Permite robo de sesión vía cookie stealing. Haz clic para ver detalles.</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:65%;background:var(--warn)"></div></div>
+        </div>
+        <div class="vuln-item low-v" onclick="openModal('modal-vuln-detail', 'CSRF Token ausente', 'MEDIO')">
+          <div class="vuln-top"><div class="vuln-name">🔵 CSRF — update_password.php</div><span class="risk-badge low">MEDIO</span></div>
+          <div class="vuln-desc">Formulario de cambio de contraseña sin token CSRF. Permite ataques de solicitud forjada desde dominios externos.</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:35%;background:var(--accent)"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-ejercicios">
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title">Lista de ejercicios del módulo</div><span style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">8 / 12 completados</span></div>
+      <div style="padding:16px" class="ex-list">
+        <div class="ex-item" onclick="showToast('✅ Ejercicio ya completado. ¡Bien hecho!', 'success')">
+          <span class="ex-icon">✅</span>
+          <div class="ex-info"><div class="ex-title">Introducción a CRUD seguro</div><div class="ex-desc">Operaciones básicas con validación de entrada</div></div>
+          <span class="ex-status done">Completado</span>
+        </div>
+        <div class="ex-item" onclick="showToast('✅ Ejercicio ya completado. ¡Excelente trabajo!', 'success')">
+          <span class="ex-icon">✅</span>
+          <div class="ex-info"><div class="ex-title">Sanitización de inputs</div><div class="ex-desc">htmlspecialchars(), strip_tags() y filtros</div></div>
+          <span class="ex-status done">Completado</span>
+        </div>
+        <div class="ex-item" onclick="showToast('⏳ Ejercicio en progreso. Tienes avance del 60%.', 'info')">
+          <span class="ex-icon">⚡</span>
+          <div class="ex-info"><div class="ex-title">Prevención de SQL Injection</div><div class="ex-desc">Prepared statements y PDO en PHP</div></div>
+          <span class="ex-status progress">En progreso</span>
+        </div>
+        <div class="ex-item" onclick="showToast('🔓 Ejercicio desbloqueado. ¡Empieza cuando quieras!', 'info')">
+          <span class="ex-icon">🔴</span>
+          <div class="ex-info"><div class="ex-title">Tokens CSRF en formularios</div><div class="ex-desc">Generación y validación de tokens de sesión</div></div>
+          <span class="ex-status pending">Pendiente</span>
+        </div>
+        <div class="ex-item" onclick="showToast('🔓 Ejercicio desbloqueado. ¡Empieza cuando quieras!', 'info')">
+          <span class="ex-icon">🔴</span>
+          <div class="ex-info"><div class="ex-title">Autenticación segura</div><div class="ex-desc">Hash de contraseñas con bcrypt y JWT</div></div>
+          <span class="ex-status pending">Pendiente</span>
+        </div>
+        <div class="ex-item" onclick="showToast('✅ Completado hace 3 días. Puntuación: 95/100.', 'success')">
+          <span class="ex-icon">✅</span>
+          <div class="ex-info"><div class="ex-title">Control de acceso por roles</div><div class="ex-desc">Middleware de autorización y permisos</div></div>
+          <span class="ex-status done">Completado</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-progreso">
+    <div class="stats-grid">
+      <div class="stat-card blue"><div class="stat-label">Puntuación total</div><div class="stat-value">640</div><div class="stat-sub">de 1000 posibles</div></div>
+      <div class="stat-card green"><div class="stat-label">Nivel actual</div><div class="stat-value">3</div><div class="stat-sub">Desarrollador Junior</div></div>
+      <div class="stat-card yellow"><div class="stat-label">Racha actual</div><div class="stat-value">5</div><div class="stat-sub">días consecutivos</div></div>
+      <div class="stat-card red"><div class="stat-label">Tiempo en lab</div><div class="stat-value">14h</div><div class="stat-sub">esta semana</div></div>
+    </div>
+    <div class="main-grid">
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">Competencias por área</div></div>
+        <div style="padding:20px" class="progress-section">
+          <div class="progress-item"><span class="p-label">SQL Injection</span><div class="p-bar"><div class="p-fill" style="width:75%;background:var(--accent)"></div></div><span class="p-pct">75%</span></div>
+          <div class="progress-item"><span class="p-label">Cross-Site Scripting</span><div class="p-bar"><div class="p-fill" style="width:60%;background:var(--accent3)"></div></div><span class="p-pct">60%</span></div>
+          <div class="progress-item"><span class="p-label">Autenticación segura</span><div class="p-bar"><div class="p-fill" style="width:45%;background:var(--warn)"></div></div><span class="p-pct">45%</span></div>
+          <div class="progress-item"><span class="p-label">CSRF Protection</span><div class="p-bar"><div class="p-fill" style="width:30%;background:var(--accent2)"></div></div><span class="p-pct">30%</span></div>
+          <div class="progress-item"><span class="p-label">Control de acceso</span><div class="p-bar"><div class="p-fill" style="width:80%;background:var(--accent)"></div></div><span class="p-pct">80%</span></div>
+          <div class="progress-item"><span class="p-label">Validación de datos</span><div class="p-bar"><div class="p-fill" style="width:55%;background:var(--accent3)"></div></div><span class="p-pct">55%</span></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-header"><div class="panel-title">Insignias obtenidas</div></div>
+        <div style="padding:20px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--surface2);border-radius:8px"><span style="font-size:24px">🏅</span><div><div style="font-size:12px;font-weight:700">Primer Detector</div><div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">Detectaste tu primera vulnerabilidad</div></div></div>
+          <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--surface2);border-radius:8px"><span style="font-size:24px">🔧</span><div><div style="font-size:12px;font-weight:700">Parcheador</div><div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">Corregiste 5 vulnerabilidades</div></div></div>
+          <div style="display:flex;align-items:center;gap:12px;padding:10px;background:var(--surface2);border-radius:8px"><span style="font-size:24px">🔥</span><div><div style="font-size:12px;font-weight:700">En Racha</div><div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">5 días consecutivos en el lab</div></div></div>
+          <div style="display:flex;align-items:center;gap:12px;padding:10px;background:rgba(255,255,255,0.02);border-radius:8px;opacity:0.4"><span style="font-size:24px">🛡️</span><div><div style="font-size:12px;font-weight:700">Guardián SQL 🔒</div><div style="font-size:11px;color:var(--muted);font-family:var(--font-mono)">Resuelve 10 ejercicios SQL</div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-documentacion">
+    <div class="doc-grid">
+      <div class="doc-sidebar">
+        <div style="font-family:var(--font-mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;padding:4px 12px 8px">Contenidos</div>
+        <div class="doc-nav-item active" onclick="this.parentElement.querySelectorAll('.doc-nav-item').forEach(x=>x.classList.remove('active'));this.classList.add('active')">SQL Injection</div>
+        <div class="doc-nav-item" onclick="this.parentElement.querySelectorAll('.doc-nav-item').forEach(x=>x.classList.remove('active'));this.classList.add('active')">XSS</div>
+        <div class="doc-nav-item" onclick="this.parentElement.querySelectorAll('.doc-nav-item').forEach(x=>x.classList.remove('active'));this.classList.add('active')">CSRF</div>
+        <div class="doc-nav-item" onclick="this.parentElement.querySelectorAll('.doc-nav-item').forEach(x=>x.classList.remove('active'));this.classList.add('active')">Prepared Statements</div>
+        <div class="doc-nav-item" onclick="this.parentElement.querySelectorAll('.doc-nav-item').forEach(x=>x.classList.remove('active'));this.classList.add('active')">OWASP Top 10</div>
+        <div class="doc-nav-item" onclick="this.parentElement.querySelectorAll('.doc-nav-item').forEach(x=>x.classList.remove('active'));this.classList.add('active')">Autenticación</div>
+      </div>
+      <div class="doc-content">
+        <h2>🚨 SQL Injection</h2>
+        <div style="margin-bottom:12px">
+          <span class="doc-badge crit">CRÍTICO</span>
+          <span class="doc-badge info">OWASP A03:2021</span>
+          <span class="doc-badge info">CWE-89</span>
+        </div>
+        <p>La inyección SQL ocurre cuando datos no confiables son enviados a un intérprete como parte de un comando o consulta. El atacante puede manipular directamente la base de datos, acceder a datos no autorizados o eliminar información.</p>
+        <h3>❌ Código vulnerable</h3>
+        <div class="code-editor" style="border-radius:8px;margin-bottom:16px">
+          <div class="code-line"><span class="line-num">1</span><span class="line-code"><span class="c-variable">$q</span> = <span class="c-string">"SELECT * FROM users WHERE user = '</span><span class="c-danger">$_POST['user']</span><span class="c-string">'"</span>;</span></div>
+        </div>
+        <h3>✅ Código seguro</h3>
+        <div class="code-editor" style="border-radius:8px;margin-bottom:16px">
+          <div class="code-line"><span class="line-num">1</span><span class="line-code"><span class="c-variable">$stmt</span> = <span class="c-variable">$pdo</span>-><span class="c-function">prepare</span>(<span class="c-string">"SELECT * FROM users WHERE user = ?"</span>);</span></div>
+          <div class="code-line"><span class="line-num">2</span><span class="line-code"><span class="c-variable">$stmt</span>-><span class="c-function">execute</span>([<span class="c-variable">$_POST</span>[<span class="c-string">'user'</span>]]);</span></div>
+        </div>
+        <p>Usa siempre <code>prepared statements</code> con parámetros enlazados. Nunca concatenes variables directamente en consultas SQL.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="page-ranking">
+    <div class="panel">
+      <div class="panel-header"><div class="panel-title">🏆 Ranking del Instituto — Semestre Actual</div></div>
+      <div class="ranking-list">
+        <div class="rank-item"><span class="rank-num gold">🥇</span><div class="rank-avatar" style="background:linear-gradient(135deg,#f6d365,#fda085)">AP</div><div class="rank-info"><div class="rank-name">Andrea Paredes</div><div class="rank-detail">nivel 5 · 18 ejercicios completados</div></div><span class="rank-score">980</span></div>
+        <div class="rank-item"><span class="rank-num silver">🥈</span><div class="rank-avatar" style="background:linear-gradient(135deg,#a8edea,#fed6e3)">DM</div><div class="rank-info"><div class="rank-name">Diego Moreno</div><div class="rank-detail">nivel 4 · 15 ejercicios completados</div></div><span class="rank-score">820</span></div>
+        <div class="rank-item"><span class="rank-num bronze">🥉</span><div class="rank-avatar" style="background:linear-gradient(135deg,#d4fc79,#96e6a1)">VR</div><div class="rank-info"><div class="rank-name">Valeria Ríos</div><div class="rank-detail">nivel 4 · 14 ejercicios completados</div></div><span class="rank-score">750</span></div>
+        <div class="rank-item" style="border-color:rgba(0,229,255,0.3);background:rgba(0,229,255,0.04)"><span class="rank-num" style="color:var(--accent)">#4</span><div class="rank-avatar" style="background:linear-gradient(135deg,#667eea,#764ba2)">JS</div><div class="rank-info"><div class="rank-name">Juan Sánchez <span style="font-family:var(--font-mono);font-size:9px;color:var(--accent)">(tú)</span></div><div class="rank-detail">nivel 3 · 8 ejercicios completados</div></div><span class="rank-score" style="color:var(--accent)">640</span></div>
+        <div class="rank-item"><span class="rank-num" style="color:var(--muted)">#5</span><div class="rank-avatar" style="background:linear-gradient(135deg,#f093fb,#f5576c)">LC</div><div class="rank-info"><div class="rank-name">Luis Castro</div><div class="rank-detail">nivel 3 · 7 ejercicios completados</div></div><span class="rank-score">590</span></div>
+        <div class="rank-item"><span class="rank-num" style="color:var(--muted)">#6</span><div class="rank-avatar" style="background:linear-gradient(135deg,#4facfe,#00f2fe)">KV</div><div class="rank-info"><div class="rank-name">Karen Villafuerte</div><div class="rank-detail">nivel 2 · 5 ejercicios completados</div></div><span class="rank-score">410</span></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+
+<div class="modal-overlay" id="modal-nuevo">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">➕ Nuevo Registro de Usuario</div>
+      <button class="modal-close" onclick="closeModal('modal-nuevo')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label">Nombre completo</label><input class="form-input" placeholder="Ej: María García" type="text"></div>
+      <div class="form-group"><label class="form-label">Correo electrónico</label><input class="form-input" placeholder="correo@empresa.com" type="email"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Rol</label><select class="form-select"><option>Admin</option><option>Editor</option><option>Viewer</option></select></div>
+        <div class="form-group"><label class="form-label">Contraseña</label><input class="form-input" type="password" placeholder="••••••••"></div>
+      </div>
+      <div style="background:rgba(46,204,113,0.07);border:1px solid rgba(46,204,113,0.2);border-radius:8px;padding:12px;font-family:var(--font-mono);font-size:11px;color:var(--accent3)">✅ Este formulario usa prepared statements. Los datos están protegidos contra SQL Injection.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('modal-nuevo')">Cancelar</button>
+      <button class="btn-save" onclick="closeModal('modal-nuevo');showToast('✅ Usuario creado correctamente. +5 pts', 'success')">Guardar registro</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-editar">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">✏️ Editar Usuario: <span id="edit-name" style="color:var(--accent)"></span></div>
+      <button class="modal-close" onclick="closeModal('modal-editar')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label class="form-label">Nombre</label><input class="form-input" id="edit-input-name" type="text"></div>
+      <div class="form-group"><label class="form-label">Email</label><input class="form-input" id="edit-input-email" type="email"></div>
+      <div class="form-group"><label class="form-label">Rol</label><select class="form-select" id="edit-input-rol"><option>Admin</option><option>Editor</option><option>Viewer</option></select></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('modal-editar')">Cancelar</button>
+      <button class="btn-save" onclick="closeModal('modal-editar');showToast('✏️ Usuario actualizado correctamente', 'success')">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-eliminar">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" style="color:var(--accent2)">🗑️ Eliminar usuario</div>
+      <button class="modal-close" onclick="closeModal('modal-eliminar')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:14px">¿Confirmas que deseas eliminar a <strong id="delete-name" style="color:var(--accent2)"></strong>?</p>
+      <div style="background:rgba(255,71,87,0.07);border:1px solid rgba(255,71,87,0.25);border-radius:8px;padding:12px;font-family:var(--font-mono);font-size:11px;color:var(--accent2)">⚠ Esta acción ejecuta una operación DELETE en la base de datos. Asegúrate de que el ID sea correcto para evitar borrar registros erróneos.</div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('modal-eliminar')">Cancelar</button>
+      <button class="btn-danger" onclick="closeModal('modal-eliminar');showToast('🗑️ Registro eliminado de la base de datos', 'error')">Sí, eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-fix">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" style="color:var(--accent3)">🔧 Corregir vulnerabilidad: <span id="fix-type" style="color:var(--accent2)"></span></div>
+      <button class="modal-close" onclick="closeModal('modal-fix')">✕</button>
+    </div>
+    <div class="modal-body">
+      <p style="font-size:13px;color:var(--muted);margin-bottom:4px">Usuario afectado: <strong id="fix-name" style="color:var(--text)"></strong></p>
+      <div style="background:#0d1117;border-radius:8px;padding:14px;font-family:var(--font-mono);font-size:12px;line-height:1.8">
+        <div style="color:#8b949e;font-style:italic;margin-bottom:8px">// Aplica la corrección a este código:</div>
+        <div style="color:var(--accent2);background:rgba(255,71,87,0.08);padding:6px 10px;border-radius:4px;border-left:3px solid var(--accent2)">' OR '1'='1  →  <span style="color:var(--accent3)">usar prepared statements</span></div>
+      </div>
+      <div style="background:rgba(46,204,113,0.07);border:1px solid rgba(46,204,113,0.25);border-radius:8px;padding:12px;font-family:var(--font-mono);font-size:11px;color:var(--accent3)">
+        ✅ Al aplicar la corrección ganarás +20 puntos y subirás tu puntuación de seguridad.
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('modal-fix')">Cancelar</button>
+      <button class="btn-success" onclick="closeModal('modal-fix');showToast('🔧 Vulnerabilidad corregida. +20 pts ganados 🎉', 'success')">✅ Aplicar corrección</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-vuln-detail">
+  <div class="modal" style="width:600px">
+    <div class="modal-header">
+      <div class="modal-title">🔍 Detalle: <span id="vuln-name" style="color:var(--accent2)"></span></div>
+      <button class="modal-close" onclick="closeModal('modal-vuln-detail')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;gap:8px;margin-bottom:4px"><span id="vuln-severity" class="risk-badge high"></span><span class="doc-badge info">OWASP Top 10</span></div>
+      <p style="font-size:13px;color:var(--muted);line-height:1.7">Esta vulnerabilidad permite a un atacante manipular las consultas hacia la base de datos, potencialmente accediendo a toda la información almacenada o ejecutando comandos destructivos.</p>
+      <div style="background:#0d1117;border-radius:8px;padding:14px;font-family:var(--font-mono);font-size:12px;line-height:1.8">
+        <div class="code-line vuln-highlight"><span class="line-num">6</span><span class="line-code"><span class="c-variable">$q</span> = <span class="c-string">"SELECT * FROM users WHERE user = '</span><span class="c-danger">$username</span><span class="c-string">'"</span>;</span></div>
+      </div>
+      <p style="font-size:12px;color:var(--accent3);font-family:var(--font-mono)">→ Ve al módulo CRUD para aplicar la corrección y ganar puntos.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal('modal-vuln-detail')">Cerrar</button>
+      <button class="btn-success" onclick="closeModal('modal-vuln-detail');showPage('crud', null);showToast('📂 Abriendo editor de código...', 'info')">Ir al editor →</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <span id="toast-msg">Mensaje</span>
+</div>
+
+<script>
+  function showPage(pageId, navEl) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById('page-' + pageId).classList.add('active');
+    
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    if (navEl) navEl.classList.add('active');
+
+    const titles = {
+      dashboard: 'Dashboard <span style="color:var(--muted);font-weight:400">/ Simulación Activa</span>',
+      crud: 'Módulos CRUD <span style="color:var(--muted);font-weight:400">/ Gestión de Usuarios</span>',
+      simulaciones: 'Simulaciones <span style="color:var(--muted);font-weight:400">/ Escenarios disponibles</span>',
+      vulnerabilidades: 'Vulnerabilidades <span style="color:var(--muted);font-weight:400">/ Activas</span>',
+      ejercicios: 'Ejercicios <span style="color:var(--muted);font-weight:400">/ Lista completa</span>',
+      progreso: 'Mi Progreso <span style="color:var(--muted);font-weight:400">/ Estadísticas</span>',
+      documentacion: 'Documentación <span style="color:var(--muted);font-weight:400">/ Guías de seguridad</span>',
+      ranking: 'Ranking <span style="color:var(--muted);font-weight:400">/ Top estudiantes</span>',
+    };
+    document.getElementById('topbar-title').innerHTML = titles[pageId] || pageId;
+  }
+
+  function openModal(id, p1, p2, p3) {
+    if (id === 'modal-editar') {
+      document.getElementById('edit-name').textContent = p1;
+      document.getElementById('edit-input-name').value = p1;
+      document.getElementById('edit-input-email').value = p2;
+    }
+    if (id === 'modal-eliminar') {
+      document.getElementById('delete-name').textContent = p1;
+    }
+    if (id === 'modal-fix') {
+      document.getElementById('fix-name').textContent = p1;
+      document.getElementById('fix-type').textContent = p2;
+    }
+    if (id === 'modal-vuln-detail') {
+      document.getElementById('vuln-name').textContent = p1;
+      document.getElementById('vuln-severity').textContent = p2;
+    }
+    document.getElementById(id).classList.add('open');
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+
+  document.querySelectorAll('.modal-overlay').forEach(o => {
+    o.addEventListener('click', function(e) {
+      if (e.target === this) this.classList.remove('open');
+    });
+  });
+
+  let toastTimer;
+  function showToast(msg, type) {
+    const t = document.getElementById('toast');
+    document.getElementById('toast-msg').innerHTML = msg;
+    t.className = 'toast ' + type;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  function switchTab(tabEl, contentId) {
+    tabEl.closest('.panel').querySelectorAll('.editor-tab').forEach(t => t.classList.remove('active'));
+    tabEl.classList.add('active');
+    document.getElementById('tab-vuln').style.display = 'none';
+    document.getElementById('tab-safe').style.display = 'none';
+    document.getElementById('tab-db').style.display = 'none';
+    document.getElementById(contentId).style.display = 'block';
+  }
+
+  function runVerification() {
+    showToast('⚠️ Verificación fallida: SQL Injection detectado en línea 6. Usa prepared statements.', 'error');
+  }
+</script>
+</body>
+</html>
